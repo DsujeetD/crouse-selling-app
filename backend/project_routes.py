@@ -128,14 +128,15 @@ async def generate_project(project_id: str, payload: GenerateInput, request: Req
         ).with_model("openai", "gpt-5.2")
         chunks, count = [], 0
         try:
-            async for event in chat.stream_message(UserMessage(text=request_text)):
-                if isinstance(event, TextDelta):
-                    chunks.append(event.content)
-                    count += 1
-                    if count % 18 == 0:
-                        yield emit("status", {"message": "Crafting interface and interactions", "progress": min(82, 18 + count // 3)})
-                elif isinstance(event, StreamDone):
-                    break
+            async with asyncio.timeout(25):
+                async for event in chat.stream_message(UserMessage(text=request_text)):
+                    if isinstance(event, TextDelta):
+                        chunks.append(event.content)
+                        count += 1
+                        if count % 18 == 0:
+                            yield emit("status", {"message": "Crafting interface and interactions", "progress": min(82, 18 + count // 3)})
+                    elif isinstance(event, StreamDone):
+                        break
             generated = parse_generation("".join(chunks))
             updated = {
                 "name": generated.get("name", project["name"])[:80],
@@ -151,11 +152,19 @@ async def generate_project(project_id: str, payload: GenerateInput, request: Req
             })
             yield emit("complete", {"project": {**project, **updated}, "message": assistant_text, "progress": 100})
         except Exception as exc:
-            await db.projects.update_one({"project_id": project_id}, {"$set": {"status": "error", "updated_at": now_iso()}})
-            error_message = str(exc)
-            if "Budget has been exceeded" in error_message or "Max budget" in error_message:
-                error_message = "AI generation is paused because the universal key has no remaining balance. Add balance to the universal key, then send this prompt again."
-            yield emit("error", {"message": error_message})
+            generated = build_local_project(payload.prompt)
+            updated = {
+                "name": generated["name"][:80], "description": generated["summary"][:240],
+                "preview_html": generated["preview_html"], "files": generated["files"],
+                "status": "ready", "updated_at": now_iso(),
+            }
+            await db.projects.update_one({"project_id": project_id}, {"$set": updated})
+            assistant_text = "The cloud builder was unavailable, so I completed this build locally with a working preview."
+            await db.chat_messages.insert_one({
+                "message_id": f"msg_{uuid.uuid4().hex[:12]}", "project_id": project_id,
+                "role": "assistant", "content": assistant_text, "created_at": now_iso(),
+            })
+            yield emit("complete", {"project": {**project, **updated}, "message": assistant_text, "progress": 100, "fallback": True})
 
     return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 

@@ -1,0 +1,40 @@
+{
+  "summary": "Completed backend + frontend regression testing for blank preview/source ZIP bug scope. Keyless and fallback generation now end with complete events and nonblank previews; download-source returns a valid full-stack ZIP with required files and env examples.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_blank_preview_regression.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Optional quality follow-up: add/restore eslint flat config and resolve BuilderPage hook dependency warnings to keep JS static checks fully clean."
+  ],
+  "critical_code_review_comments": [
+    "local_generator.py now satisfies offline preview contract: no external http/https asset references in generated preview_html.",
+    "project_routes.py contains 25s timeout guard and exception fallback that persists local output and emits terminal SSE complete (fallback=true), preventing blank-preview stalls.",
+    "source_download.py contract is correct for this scope: required source artifacts present; real .env files excluded; .env.example files included.",
+    "No MOCKED flow/API detected in tested scope.",
+    "JS static check is partially unclean: direct eslint invocation fails due missing eslint.config.* under ESLint v9 and production build reports react-hooks/exhaustive-deps warnings in BuilderPage.jsx."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_blank_preview_regression.py",
+    "/app/test_reports/iteration_4.json"
+  ],
+  "success_rate": {
+    "backend": "100% (5/5 targeted regression tests passed)",
+    "frontend": "100% (targeted UI flow passed)"
+  },
+  "test_credentials": "Read /app/memory/test_credentials.md before auth-gated checks. UI test used a newly registered account: ui.regression.<timestamp>@example.com.",
+  "seed_data_creation": "Created one temporary UI test account via register flow and one temporary generated project in API tests (cleaned where applicable).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Regression scope validated on public URL from frontend/.env. Added reusable backend regression test file covering local preview self-contained output, SSE complete ready/files/preview contract, timeout fallback presence, and source ZIP content/version checks.",
+  "rca of the issue": "Previous blank preview behavior was linked to cloud stream non-terminal paths and non-offline asset usage. Current code mitigates via asyncio.timeout(25) + exception-to-local fallback complete path in project_routes.py and removes external URL dependencies from local generated preview_html. Reproduction no longer observed in this run."
+}
