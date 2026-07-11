@@ -35,6 +35,7 @@ Forge is a professional prompt-to-product workspace where users describe a websi
 - Built chat/preview workspace, code/file viewer, responsive controls, export, publishing, and public links.
 - Completed desktop/mobile checks and backend/browser regression testing.
 - Fixed bearer-session logout invalidation found during the final audit.
+- Added a verified direct source ZIP endpoint that excludes secrets and heavy generated folders while including safe environment examples.
 
 ## Prioritized Backlog
 ### P0
