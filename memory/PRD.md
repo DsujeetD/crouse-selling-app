@@ -36,6 +36,7 @@ Forge is a professional prompt-to-product workspace where users describe a websi
 - Completed desktop/mobile checks and backend/browser regression testing.
 - Fixed bearer-session logout invalidation found during the final audit.
 - Added a verified direct source ZIP endpoint that excludes secrets and heavy generated folders while including safe environment examples.
+- Fixed downloaded blank previews with a zero-key local generator, one-command Docker startup, and automatic local fallback when cloud generation is unavailable.
 
 ## Prioritized Backlog
 ### P0
