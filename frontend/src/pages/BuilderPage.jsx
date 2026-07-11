@@ -11,13 +11,14 @@ export default function BuilderPage() {
   const [tab, setTab] = useState("preview"); const [viewport, setViewport] = useState("desktop");
   const [activeFile, setActiveFile] = useState("index.html"); const [generating, setGenerating] = useState(false);
   const [progress, setProgress] = useState(0); const [statusText, setStatusText] = useState("");
+  const [generationError, setGenerationError] = useState("");
   const autoStarted = useRef(false);
   const load = async () => { try { setProject((await api.get(`/projects/${projectId}`)).data); } catch (e) { toast.error(getErrorMessage(e)); navigate("/dashboard"); } };
   useEffect(() => { load(); }, [projectId]);
 
   const generate = async (text) => {
     if (!text.trim() || generating) return;
-    setGenerating(true); setProgress(4); setStatusText("Opening a fresh canvas");
+    setGenerating(true); setProgress(4); setStatusText("Opening a fresh canvas"); setGenerationError("");
     setProject((current) => ({ ...current, messages: [...(current?.messages || []), { message_id: `local-${Date.now()}`, role: "user", content: text, created_at: new Date().toISOString() }] }));
     setPrompt("");
     try {
@@ -33,7 +34,7 @@ export default function BuilderPage() {
           const data = JSON.parse(raw);
           if (type === "status") { setStatusText(data.message); setProgress(data.progress); }
           if (type === "complete") { setProject((current) => ({ ...current, ...data.project, messages: [...(current?.messages || []), { message_id: `ai-${Date.now()}`, role: "assistant", content: data.message, created_at: new Date().toISOString() }] })); setProgress(100); toast.success("Your build is ready"); }
-          if (type === "error") { toast.error(data.message, { duration: 8000 }); setProject((current) => ({ ...current, status: "error" })); }
+          if (type === "error") { setGenerationError(data.message); toast.error(data.message, { duration: 8000 }); setProject((current) => ({ ...current, status: "error" })); }
         });
       }
     } catch (e) { toast.error(getErrorMessage(e)); await load(); } finally { setGenerating(false); setStatusText(""); }
@@ -57,6 +58,7 @@ export default function BuilderPage() {
             <div className="ai-message" data-testid="ai-welcome-message"><Sparkles size={16} /><div><strong>Ready when you are.</strong><p>Describe what you want to create. Include the audience, style, and must-have features for a stronger first build.</p></div></div>
             {project.messages?.map((message) => <div key={message.message_id} className={`${message.role}-message`} data-testid={`chat-message-${message.message_id}`}><span>{message.role === "assistant" ? "FORGE" : "YOU"}</span><p>{message.content}</p></div>)}
             {generating && <div className="generation-state" data-testid="generation-progress-state"><div><LoaderCircle size={17} className="spin" /><span>{statusText}</span><strong>{progress}%</strong></div><div className="progress-track"><i style={{ width: `${progress}%` }} /></div></div>}
+            {generationError && <div className="generation-error" role="alert" data-testid="generation-error-message">{generationError}</div>}
           </div>
           <form className="chat-composer" onSubmit={(e) => { e.preventDefault(); generate(prompt); }} data-testid="builder-prompt-form"><textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder={project.preview_html ? "Ask for a change…" : "Describe your idea…"} rows={3} data-testid="builder-prompt-input" /><div><span data-testid="builder-model-label">GPT-5.2 · FULL STACK</span><button disabled={!prompt.trim() || generating} aria-label="Send prompt" data-testid="builder-send-prompt-button"><Send size={16} /></button></div></form>
         </aside>

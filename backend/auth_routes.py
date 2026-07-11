@@ -119,6 +119,9 @@ async def me(request: Request):
 @router.post("/logout")
 async def logout(request: Request, response: Response):
     token = request.cookies.get("session_token")
+    authorization = request.headers.get("Authorization", "")
+    if not token and authorization.startswith("Bearer "):
+        token = authorization[7:]
     if token:
         await db.user_sessions.delete_one({"session_token": token})
     response.delete_cookie("session_token", path="/", secure=True, samesite="none")
