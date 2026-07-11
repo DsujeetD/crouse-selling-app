@@ -1,0 +1,54 @@
+{
+  "summary": "Completed backend + frontend integration testing for auth, dashboard, builder, and project APIs on external preview URL.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "/api/auth/logout + /api/auth/me",
+        "issue": "Logout only clears cookie session; bearer-token session remains valid after logout. Reproduced with test token: /auth/me returns user before and after /auth/logout with Authorization header.",
+        "priority": "CRITICAL"
+      }
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {
+        "flow": "AI generation SSE terminal handling verification",
+        "issue": "UI run could not reliably assert final graceful empty-balance terminal text from DOM during timed run, though backend behavior is expected per prior context.",
+        "affected_selectors": [
+          "[data-testid='builder-prompt-input']",
+          "[data-testid='builder-send-prompt-button']"
+        ]
+      }
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_core_flows.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Fix logout to invalidate bearer-token sessions too (read Authorization bearer token and delete matching session record, not cookie only).",
+    "Re-test protected route/session invalidation with both cookie and bearer auth paths.",
+    "Optionally add deterministic UI indicator for SSE terminal error/success event for easier E2E assertions."
+  ],
+  "critical_code_review_comments": [
+    "auth_routes.logout only checks request.cookies['session_token']; ignores Authorization bearer token used by API clients.",
+    "Prompt library implementation meets 10+10+10 requirement in data/prompts.js; distribution verified by data-testid prefixes.",
+    "API responses consistently exclude Mongo _id in tested routes."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_core_flows.py",
+    "/app/test_reports/iteration_1.json"
+  ],
+  "success_rate": {
+    "backend": "88%",
+    "frontend": "85%"
+  },
+  "seed_data_creation": "Created transient TEST_* users/projects via register and create-project tests; cleaned project artifacts where applicable.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Use /app/backend/tests/test_core_flows.py as regression base. Reproduce critical bug quickly with: GET /auth/me (Bearer token) -> POST /auth/logout (same bearer) -> GET /auth/me still 200. UI validated: registration/login, protected route redirect, create/search/delete project, split builder + viewport toggles, 30 prompt distribution, callback hash removal.",
+  "rca of the issue": "Root cause: logout handler deletes DB session only when cookie token exists (`token = request.cookies.get('session_token')`). For bearer-authenticated requests, token is not read from Authorization header, so session remains in `user_sessions`; subsequent /auth/me with same bearer token still authenticates. Mitigation: mirror current_user token extraction logic in logout (cookie fallback + Authorization bearer), delete matching session, and clear cookie."
+}
