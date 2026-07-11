@@ -12,6 +12,7 @@ load_dotenv(ROOT_DIR / ".env")
 from auth_routes import router as auth_router
 from database import client
 from project_routes import router as project_router
+from source_download import router as source_download_router
 
 app = FastAPI(title="Forge AI Builder", version="1.0.0")
 
@@ -21,6 +22,7 @@ async def health():
 
 app.include_router(auth_router)
 app.include_router(project_router)
+app.include_router(source_download_router)
 
 origins = os.environ["CORS_ORIGINS"].split(",")
 app.add_middleware(
