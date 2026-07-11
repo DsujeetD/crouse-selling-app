@@ -9,6 +9,7 @@ from fastapi.responses import StreamingResponse
 router = APIRouter(prefix="/api", tags=["source"])
 APP_ROOT = Path(__file__).resolve().parent.parent
 INCLUDED_ROOTS = ("backend", "frontend")
+ROOT_FILES = ("docker-compose.yml", "start.sh", "LOCAL_SETUP.md")
 EXCLUDED_PARTS = {
     ".git", ".env", "node_modules", "build", "dist", "__pycache__",
     ".pytest_cache", ".yarn", "coverage", "test_reports",
@@ -32,13 +33,17 @@ async def download_source():
                     path = Path(current) / filename
                     if include_file(path):
                         bundle.write(path, Path("forge-ai-builder") / path.relative_to(APP_ROOT))
+        for filename in ROOT_FILES:
+            path = APP_ROOT / filename
+            if path.is_file():
+                bundle.write(path, Path("forge-ai-builder") / filename)
         bundle.writestr(
             "forge-ai-builder/backend/.env.example",
-            'MONGO_URL="mongodb://localhost:27017"\nDB_NAME="forge_ai"\nCORS_ORIGINS="*"\nEMERGENT_LLM_KEY="your-key"\nJWT_SECRET="change-me"\n',
+            'MONGO_URL="mongodb://localhost:27017"\nDB_NAME="forge_ai"\nCORS_ORIGINS="http://localhost:3000"\nEMERGENT_LLM_KEY="your-key"\nJWT_SECRET="change-me"\nCOOKIE_SECURE="false"\n',
         )
         bundle.writestr(
             "forge-ai-builder/frontend/.env.example",
-            "REACT_APP_BACKEND_URL=http://localhost:8001\n",
+            "REACT_APP_BACKEND_URL=http://localhost:8001\nREACT_APP_LOCAL_MODE=true\n",
         )
     archive.seek(0)
     return StreamingResponse(

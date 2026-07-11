@@ -7,6 +7,7 @@ import { useAuth } from "../context/AuthContext";
 import { api, getErrorMessage } from "../lib/api";
 
 export default function LoginPage() {
+  const localMode = process.env.REACT_APP_LOCAL_MODE === "true";
   const { user, setUser } = useAuth();
   const navigate = useNavigate();
   const [mode, setMode] = useState("login");
@@ -41,8 +42,8 @@ export default function LoginPage() {
           <p className="eyebrow" data-testid="login-form-eyebrow">YOUR BUILD SPACE</p>
           <h2 data-testid="login-form-heading">{mode === "login" ? "Welcome back" : "Create your account"}</h2>
           <p className="muted" data-testid="login-form-subtitle">Turn a plain-language idea into a working product.</p>
-          <button className="google-button" onClick={googleLogin} data-testid="google-sign-in-button"><Chrome size={18} />Continue with Google</button>
-          <div className="auth-divider" data-testid="auth-divider"><span>OR USE EMAIL</span></div>
+          {!localMode && <button className="google-button" onClick={googleLogin} data-testid="google-sign-in-button"><Chrome size={18} />Continue with Google</button>}
+          {!localMode && <div className="auth-divider" data-testid="auth-divider"><span>OR USE EMAIL</span></div>}
           <form onSubmit={submit} data-testid="email-auth-form">
             {mode === "register" && <label data-testid="name-input-label">Name<input required name="name" value={form.name} onChange={update} placeholder="Your name" data-testid="name-input" /></label>}
             <label data-testid="email-input-label">Email<input required type="email" name="email" value={form.email} onChange={update} placeholder="you@company.com" data-testid="email-input" /></label>

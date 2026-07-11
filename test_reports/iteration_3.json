@@ -1,0 +1,57 @@
+{
+  "summary": "Tested full-stack requirements for downloadable local-mode package and keyless generation contracts; verified ZIP endpoint/content and ran UI integration smoke on public app.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {
+        "endpoint": "backend/local_generator.py (keyless generation output)",
+        "issue": "Generated preview_html is not fully self-contained/offline-safe because it imports Google Fonts over https://fonts.googleapis.com; this violates strict self-contained HTML expectation for network-independent preview assets."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {
+        "flow": "Public hosted app build generation",
+        "issue": "Builder remained at in-progress state (~82%) during timed run and preview stayed empty during test window; no terminal complete/error observed in the captured interval.",
+        "affected_selectors": [
+          "[data-testid='dashboard-generate-button']",
+          "[data-testid='generation-progress-state']",
+          "[data-testid='empty-preview-state']",
+          "[data-testid='live-preview-iframe']"
+        ]
+      }
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_local_mode_source_contracts.py",
+    "/app/backend/tests/test_source_download.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Remove external font import from backend/local_generator.py preview template (embed local/system font stack or inline font data) to satisfy strict self-contained requirement.",
+    "Re-test downloaded local package in real Docker environment end-to-end (start.sh -> localhost:3000 -> register/login -> generate -> nonblank preview) since Docker binary is unavailable in this container.",
+    "Investigate long-running/non-terminal generation on hosted app if reproducible outside this test window."
+  ],
+  "critical_code_review_comments": [
+    "ZIP endpoint contract is strong: returns 200 zip, includes required launcher and source files, excludes real .env files, and includes .env.example templates.",
+    "project_routes keyless branch correctly writes files + preview_html, marks status ready, and emits SSE complete event.",
+    "docker-compose local contract is correct for local HTTP auth cookies (COOKIE_SECURE=false) and keyless mode default (EMERGENT_LLM_KEY empty allowed, REACT_APP_LOCAL_MODE=true)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_local_mode_source_contracts.py",
+    "/app/test_reports/iteration_3.json"
+  ],
+  "success_rate": {
+    "backend": "92%",
+    "frontend": "80%"
+  },
+  "test_credentials": "Read /app/memory/test_credentials.md; used new email registration for UI flow.",
+  "seed_data_creation": "Created one UI test account via register flow: ui.local.<timestamp>@example.com",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Most required local-package contracts pass via pytest. One failing assertion remains: local_generator preview references external Google Fonts URL. Hosted app UI run reached builder generation state but did not reach terminal event within wait window; verify with longer wait/log correlation.",
+  "rca of the issue": "RCA (minor): backend/local_generator.py hardcodes @import url('https://fonts.googleapis.com/...') in preview HTML template. Even in keyless/local mode, preview depends on external network font fetch. Mitigation: remove remote @import and use bundled/system fonts so preview remains fully self-contained. Repro: run test_local_generator_preview_is_self_contained_without_external_http_assets in /app/backend/tests/test_local_mode_source_contracts.py."
+}

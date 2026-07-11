@@ -2,6 +2,7 @@ import json
 import os
 import re
 import uuid
+import asyncio
 from datetime import datetime, timezone
 
 from emergentintegrations.llm.chat import LlmChat, StreamDone, TextDelta, UserMessage
@@ -10,6 +11,7 @@ from fastapi.responses import StreamingResponse
 
 from auth_routes import current_user
 from database import db
+from local_generator import build_local_project
 from models import GenerateInput, Project, ProjectCreate, PublicProject
 
 router = APIRouter(prefix="/api", tags=["projects"])
@@ -103,6 +105,23 @@ async def generate_project(project_id: str, payload: GenerateInput, request: Req
         if project.get("files"):
             context = f"\nExisting project files to improve:\n{json.dumps(project['files'])[:26000]}"
         request_text = f"User request: {payload.prompt}\nProject type: {project['project_type']}{context}"
+        if not os.environ.get("EMERGENT_LLM_KEY"):
+            yield emit("status", {"message": "Building locally on your computer", "progress": 45})
+            await asyncio.sleep(0.2)
+            generated = build_local_project(payload.prompt)
+            updated = {
+                "name": generated["name"][:80], "description": generated["summary"][:240],
+                "preview_html": generated["preview_html"], "files": generated["files"],
+                "status": "ready", "updated_at": now_iso(),
+            }
+            await db.projects.update_one({"project_id": project_id}, {"$set": updated})
+            assistant_text = f"Built **{updated['name']}** locally — no external AI connection was used."
+            await db.chat_messages.insert_one({
+                "message_id": f"msg_{uuid.uuid4().hex[:12]}", "project_id": project_id,
+                "role": "assistant", "content": assistant_text, "created_at": now_iso(),
+            })
+            yield emit("complete", {"project": {**project, **updated}, "message": assistant_text, "progress": 100})
+            return
         chat = LlmChat(
             api_key=os.environ["EMERGENT_LLM_KEY"], session_id=f"forge-{project_id}-{uuid.uuid4().hex[:6]}",
             system_message=SYSTEM_PROMPT,

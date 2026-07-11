@@ -1,0 +1,36 @@
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - forge_mongo_data:/data/db
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      - mongo
+    environment:
+      MONGO_URL: mongodb://mongo:27017
+      DB_NAME: forge_ai
+      CORS_ORIGINS: http://localhost:3000
+      EMERGENT_LLM_KEY: ${EMERGENT_LLM_KEY:-}
+      JWT_SECRET: local-development-secret-change-before-production
+      COOKIE_SECURE: "false"
+    ports:
+      - "8001:8001"
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      REACT_APP_BACKEND_URL: http://localhost:8001
+      REACT_APP_LOCAL_MODE: "true"
+      WDS_SOCKET_PORT: "3000"
+    ports:
+      - "3000:3000"
+
+volumes:
+  forge_mongo_data:

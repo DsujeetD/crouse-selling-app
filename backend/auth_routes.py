@@ -13,6 +13,7 @@ from models import GoogleSessionInput, LoginInput, RegisterInput, UserPublic
 
 router = APIRouter(prefix="/api/auth", tags=["authentication"])
 SESSION_DAYS = 7
+COOKIE_SECURE = os.environ["COOKIE_SECURE"].lower() == "true"
 
 
 def utc_now():
@@ -28,7 +29,7 @@ async def create_session(user_id: str, response: Response) -> str:
     })
     response.set_cookie(
         "session_token", token, max_age=SESSION_DAYS * 86400, httponly=True,
-        secure=True, samesite="none", path="/",
+        secure=COOKIE_SECURE, samesite="none" if COOKIE_SECURE else "lax", path="/",
     )
     return token
 
@@ -107,7 +108,7 @@ async def google_session(payload: GoogleSessionInput, response: Response):
         "session_token": data["session_token"], "user_id": user["user_id"],
         "expires_at": expires.isoformat(), "created_at": utc_now().isoformat(),
     })
-    response.set_cookie("session_token", data["session_token"], max_age=SESSION_DAYS * 86400, httponly=True, secure=True, samesite="none", path="/")
+    response.set_cookie("session_token", data["session_token"], max_age=SESSION_DAYS * 86400, httponly=True, secure=COOKIE_SECURE, samesite="none" if COOKIE_SECURE else "lax", path="/")
     return UserPublic(**user)
 
 
@@ -124,5 +125,5 @@ async def logout(request: Request, response: Response):
         token = authorization[7:]
     if token:
         await db.user_sessions.delete_one({"session_token": token})
-    response.delete_cookie("session_token", path="/", secure=True, samesite="none")
+    response.delete_cookie("session_token", path="/", secure=COOKIE_SECURE, samesite="none" if COOKIE_SECURE else "lax")
     return {"message": "Signed out"}
